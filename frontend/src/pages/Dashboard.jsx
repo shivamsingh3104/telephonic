@@ -4,7 +4,14 @@ import { io } from 'socket.io-client';
 import { api } from '../api.js';
 import { createRingtone } from '../ringtone.js';
 
-const iceConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const iceConfig = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ],
+};
+let iceServersRef = iceConfig.iceServers;
 
 const isPolite = true; // dashboard is the answerer -> polite in negotiation
 
@@ -222,6 +229,10 @@ export default function Dashboard({ user: userProp }) {
   const [remoteSharing, setRemoteSharing] = useState(false);
   const [wbOpen, setWbOpen] = useState(false);
   const [peerName, setPeerName] = useState('Visitor');
+  const [iceDiag, setIceDiag] = useState('');
+
+  const resumeAudioHandlerRef = useRef(null);
+  const iceDiagTimerRef = useRef(null);
 
   const socketRef = useRef(null);
   const pcRef = useRef(null);
@@ -253,7 +264,55 @@ export default function Dashboard({ user: userProp }) {
     ids.forEach((id) => s.emit('owner:join', { widgetId: id }));
   }
 
+  function armAudioResume() {
+    if (resumeAudioHandlerRef.current) return;
+    const h = () => {
+      const a = audioRef.current;
+      if (a) a.play().catch(() => {});
+      window.removeEventListener('pointerdown', h);
+      window.removeEventListener('keydown', h);
+      resumeAudioHandlerRef.current = null;
+    };
+    resumeAudioHandlerRef.current = h;
+    window.addEventListener('pointerdown', h);
+    window.addEventListener('keydown', h);
+  }
+
+  function pollIceDiag() {
+    const pc = pcRef.current;
+    if (!pc) return;
+    pc.getStats()
+      .then((stats) => {
+        let pair = null;
+        stats.forEach((r) => {
+          if (r.type === 'candidate-pair' && r.state === 'succeeded') pair = r;
+        });
+        if (!pair) {
+          setIceDiag(pc.iceConnectionState || '');
+          return;
+        }
+        let local = null;
+        let remote = null;
+        stats.forEach((r) => {
+          if (r.type === 'local-candidate' && r.id === pair.localCandidateId) local = r;
+          if (r.type === 'remote-candidate' && r.id === pair.remoteCandidateId) remote = r;
+        });
+        const lc = local?.candidateType || '';
+        const rc = remote?.candidateType || '';
+        setIceDiag(lc === 'relay' || rc === 'relay' ? 'via relay (TURN)' : lc === 'host' || rc === 'host' ? 'direct (P2P)' : lc || rc || 'connecting');
+      })
+      .catch(() => {});
+  }
+
   function cleanupCall() {
+    if (resumeAudioHandlerRef.current) {
+      window.removeEventListener('pointerdown', resumeAudioHandlerRef.current);
+      window.removeEventListener('keydown', resumeAudioHandlerRef.current);
+      resumeAudioHandlerRef.current = null;
+    }
+    if (iceDiagTimerRef.current) clearInterval(iceDiagTimerRef.current);
+    iceDiagTimerRef.current = null;
+    setIceDiag('');
     if (audioRef.current) {
       audioRef.current.srcObject = null;
       audioRef.current.pause();
@@ -447,6 +506,11 @@ export default function Dashboard({ user: userProp }) {
     s.on('call:renegotiate:answer', handleRenegotiateAnswer);
     s.on('call:screen', handleRemoteScreen);
     loadWidgets();
+    api.getRtcConfig()
+      .then((d) => {
+        if (d && Array.isArray(d.iceServers) && d.iceServers.length) iceServersRef = d.iceServers;
+      })
+      .catch(() => {});
     return () => {
       ringRef.current.stop();
       s.disconnect();
@@ -506,14 +570,19 @@ export default function Dashboard({ user: userProp }) {
     if (!callerId || !offerRef.current) return cleanupCall();
     setCall({ state: 'connecting', mode, muted: false, camOff: false });
     try {
-      const stream = mode === 'video'
-        ? await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true })
-        : await navigator.mediaDevices.getUserMedia({ audio: true });
+      const [stream] = await Promise.all([
+        mode === 'video'
+          ? navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true })
+          : navigator.mediaDevices.getUserMedia({ audio: true }),
+        api.getRtcConfig().then((d) => {
+          if (d && Array.isArray(d.iceServers) && d.iceServers.length) iceServersRef = d.iceServers;
+        }).catch(() => {}),
+      ]);
       localStreamRef.current = stream;
       if (mode === 'video' && localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
       }
-      const pc = new RTCPeerConnection(iceConfig);
+      const pc = new RTCPeerConnection({ iceServers: iceServersRef });
       window.__pc = pc;
       pcRef.current = pc;
       pc.onicecandidate = (e) => {
@@ -525,6 +594,10 @@ export default function Dashboard({ user: userProp }) {
         if (pc.iceConnectionState === 'failed') {
           alert('Call failed — network blocked. A TURN server is needed for strict NAT.');
           endCall();
+          return;
+        }
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          pollIceDiag();
         }
       };
       pc.ontrack = (e) => {
@@ -544,6 +617,7 @@ export default function Dashboard({ user: userProp }) {
           }
           audioRef.current.srcObject = e.streams[0];
           audioRef.current.play().catch(() => {});
+          armAudioResume();
         }
       };
       pc.ondatachannel = (e) => setupDC(e.channel);
@@ -560,6 +634,7 @@ export default function Dashboard({ user: userProp }) {
       socketRef.current.emit('call:answer', { callerId, answer: pc.localDescription });
       socketRef.current.emit('call:started', { to: callerId });
       canRenegotiateRef.current = true;
+      iceDiagTimerRef.current = setInterval(pollIceDiag, 2000);
       setCall({ state: 'active', mode, muted: false, camOff: false });
     } catch (err) {
       alert('Could not start call: ' + err.message);
@@ -720,6 +795,7 @@ export default function Dashboard({ user: userProp }) {
                 <div className="call-status">
                   {call.state === 'connecting' ? 'Connecting…' : formatTime(elapsed)}
                   {remoteSharing ? ' · viewing screen' : ''}
+                  {iceDiag ? ` · ${iceDiag}` : ''}
                 </div>
               </div>
               <div className="call-top-right">

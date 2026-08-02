@@ -22,6 +22,37 @@ export const JWT_SECRET = process.env.JWT_SECRET || "telephonic-dev-secret";
 export const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "admin11@gmail.com").toLowerCase();
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin@123";
 
+// Public STUN servers. A STUN-only setup only works when both peers can reach
+// each other directly (same network, no client/AP isolation). For calls
+// across different networks/NAT — or on WiFi with device isolation — a TURN
+// relay is REQUIRED or the call connects with no audio.
+export const STUN_URLS = [
+  "stun:stun.l.google.com:19302",
+  "stun:stun1.l.google.com:19302",
+  "stun:stun.cloudflare.com:3478",
+];
+
+// Direct TURN relay config. Set these to your own relay (Metered paid,
+// Twilio Network Traversal, Cloudflare Calls, or self-hosted coturn). Leave
+// empty to rely on METERED_API_KEY or STUN-only.
+export const TURN = {
+  url: process.env.TURN_URL || "",
+  tlsUrl: process.env.TURN_TLS_URL || "",
+  username: process.env.TURN_USERNAME || "",
+  credential: process.env.TURN_CREDENTIAL || "",
+};
+
+// Metered free/paid TURN. When METERED_APPNAME + METERED_API_KEY are set,
+// the backend fetches fresh TURN credentials from Metered's REST API
+// (https://<appname>.metered.live/api/v1/turn/credentials?apiKey=...) and
+// serves them via /api/rtc — no manual credential management needed.
+// Get both: https://dashboard.metered.ca/signup (free) -> TURN Server ->
+// create credential. Copy the API key AND your Metered Domain/appname
+// (the "<name>.metered.live" part, without the domain suffix).
+// This is the recommended free option.
+export const METERED_APPNAME = process.env.METERED_APPNAME || "";
+export const METERED_API_KEY = process.env.METERED_API_KEY || "";
+
 // Firebase web config (Firestore). These are public client keys — they ship
 // with any web app — but are overridable per environment.
 export const FIREBASE = {

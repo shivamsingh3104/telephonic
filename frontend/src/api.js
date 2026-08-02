@@ -32,6 +32,7 @@ export const api = {
   adminUsers: () => req('/api/admin/users'),
   adminWidgets: () => req('/api/admin/widgets'),
   adminEvents: () => req('/api/admin/events'),
+  getRtcConfig: () => req('/api/rtc'),
   serverUrl: SERVER_URL,
   // Origin the widget script should be loaded from. Same-origin when no
   // VITE_SERVER_URL is set (single Render service), otherwise the configured one.

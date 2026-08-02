@@ -37,3 +37,14 @@ services:
         value: 1:618754491793:web:35f6617e197dff21f44630
       - key: FIREBASE_MEASUREMENT_ID
         value: G-DMJW04KHEX
+      # --- TURN relay (REQUIRED for voice across networks / WiFi isolation).
+      # Metered free plan: https://dashboard.metered.ca/signup -> TURN Server
+      # -> create credential. Set METERED_APPNAME (your "<name>.metered.live"
+      # prefix, without the suffix) and METERED_API_KEY (the credential's key).
+      # The backend fetches fresh TURN credentials automatically. Without a
+      # working relay, cross-network / isolated-WiFi calls connect with no audio.
+      - key: METERED_APPNAME
+        value: telephonic
+      - key: METERED_API_KEY
+        value: ""
+        sync: false

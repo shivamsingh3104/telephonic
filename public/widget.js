@@ -13,6 +13,11 @@
   }
 
   var SERVER_URL = new URL(SCRIPT.src).origin;
+  var iceServers = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" },
+  ];
 
   /* ---------------- state ---------------- */
   var state = "idle"; // idle | panel | connecting | calling | inCall
@@ -28,6 +33,9 @@
   var callTimeoutTimer = null;
   var muted = false;
   var camOff = false;
+  var soundBlocked = false;
+  var iceDiag = "";
+  var iceDiagTimer = null;
   var ownerOnline = false;
   var statusHandler = null;
   var widgetName = "Telephonic";
@@ -69,7 +77,7 @@
     elBtnAudio, elBtnVideo, elNameRow, elButtonsRow, elOfflineMsg, elCallView,
     elStatusCall, elTimer, elVideoRemote, elVideoLocal, elCtrls, elMuteBtn, elCamBtn,
     elShareBtn, elWbBtn, elEndBtn, elCancelBtn, elExpandBtn, elCallIcon, elWbWrap,
-    elWbTool;
+    elWbTool, elIceStatus, elSoundBtn;
 
   /* ---------------- helpers ---------------- */
   function formatTime(s) {
@@ -127,6 +135,11 @@
       elVideoLocal.style.display = videoShown ? "block" : "none";
       elCtrls.style.display = "flex";
       elCancelBtn.style.display = "none";
+      if (elIceStatus) {
+        elIceStatus.textContent = iceDiag;
+        elIceStatus.style.display = iceDiag ? "block" : "none";
+      }
+      if (elSoundBtn) elSoundBtn.style.display = soundBlocked ? "flex" : "none";
       elMuteBtn.innerHTML = muted ? ICONS.unmute : ICONS.mute;
       if (elCamBtn) elCamBtn.innerHTML = camOff ? ICONS.camOff : ICONS.camOn;
       elShareBtn.classList.toggle("active", sharing);
@@ -175,9 +188,61 @@
     toneCtx = null;
   }
 
+  /* ---------------- remote audio playback ----------------
+     Browsers block audio autoplay unless there was a recent user gesture.
+     On the visitor's site the click happened minutes earlier, so the first
+     play() can be rejected and the remote audio would be silent. We retry on
+     the next user interaction to guarantee the call is audible. */
+  var resumeAudioHandler = null;
+  function playRemoteAudio() {
+    if (!audioEl || !remoteStream) return Promise.resolve(true);
+    var p = audioEl.play();
+    if (!p || !p.then) return Promise.resolve(true);
+    return p.then(
+      function () { return true; },
+      function () { return false; }
+    );
+  }
+  function pollIceDiag() {
+    if (!pc || state !== "inCall") return;
+    pc.getStats().then(function (stats) {
+      var pair = null;
+      stats.forEach(function (r) {
+        if (r.type === "candidate-pair" && r.state === "succeeded") pair = r;
+      });
+      if (!pair) {
+        iceDiag = pc.iceConnectionState || "";
+        if (state === "inCall") render();
+        return;
+      }
+      var local = null, remote = null;
+      stats.forEach(function (r) {
+        if (r.type === "local-candidate" && r.id === pair.localCandidateId) local = r;
+        if (r.type === "remote-candidate" && r.id === pair.remoteCandidateId) remote = r;
+      });
+      var lc = local && local.candidateType ? local.candidateType : "";
+      var rc = remote && remote.candidateType ? remote.candidateType : "";
+      iceDiag = lc === "relay" || rc === "relay"
+        ? "via relay (TURN)"
+        : (lc === "host" || rc === "host" ? "direct (P2P)" : (lc || rc || "connecting"));
+      if (state === "inCall") render();
+    }).catch(function () {});
+  }
+  function armAudioResume() {
+    if (resumeAudioHandler) return;
+    resumeAudioHandler = function () {
+      playRemoteAudio();
+      document.removeEventListener("pointerdown", resumeAudioHandler);
+      document.removeEventListener("keydown", resumeAudioHandler);
+      resumeAudioHandler = null;
+    };
+    document.addEventListener("pointerdown", resumeAudioHandler);
+    document.addEventListener("keydown", resumeAudioHandler);
+  }
+
   /* ---------------- webrtc ---------------- */
   function createPC() {
-    var pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    var pc = new RTCPeerConnection({ iceServers: iceServers });
     window.__tpPc = pc;
     pc.onicecandidate = function (ev) {
       if (!ev.candidate) return;
@@ -191,6 +256,10 @@
       if (pc.iceConnectionState === "failed") {
         cleanup();
         showToast("Call failed (network blocked)");
+        return;
+      }
+      if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+        pollIceDiag();
       }
     };
     pc.ontrack = function (ev) {
@@ -207,7 +276,11 @@
           document.body.appendChild(audioEl);
         }
         audioEl.srcObject = remoteStream;
-        audioEl.play().catch(function () {});
+        playRemoteAudio().then(function (ok) {
+          soundBlocked = !ok;
+          if (state === "inCall") render();
+        });
+        armAudioResume();
       }
       if (state === "inCall") render();
     };
@@ -249,6 +322,15 @@
 
   function cleanup() {
     stopRingback();
+    if (resumeAudioHandler) {
+      document.removeEventListener("pointerdown", resumeAudioHandler);
+      document.removeEventListener("keydown", resumeAudioHandler);
+      resumeAudioHandler = null;
+    }
+    if (iceDiagTimer) clearInterval(iceDiagTimer);
+    iceDiagTimer = null;
+    iceDiag = "";
+    soundBlocked = false;
     if (callTimeoutTimer) clearTimeout(callTimeoutTimer);
     callTimeoutTimer = null;
     if (timerInterval) clearInterval(timerInterval);
@@ -361,6 +443,7 @@
         timerSec++;
         if (state === "inCall") elTimer.textContent = formatTime(timerSec);
       }, 1000);
+      iceDiagTimer = setInterval(pollIceDiag, 2000);
       socket.emit("call:started", { to: d.ownerId });
       setState("inCall");
     });
@@ -435,18 +518,29 @@
   }
 
   function beginMedia(name) {
+    if (!window.isSecureContext) {
+      cleanup();
+      showToast("Mic blocked: this page must be served over HTTPS");
+      return;
+    }
     var media = mode === "video"
       ? navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true })
       : navigator.mediaDevices.getUserMedia({ audio: true });
-    media
-      .then(function (stream) {
-        localStream = stream;
+    var ice = fetch(SERVER_URL + "/api/rtc")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && Array.isArray(d.iceServers) && d.iceServers.length) iceServers = d.iceServers;
+      })
+      .catch(function () {});
+    Promise.all([media, ice])
+      .then(function (results) {
+        localStream = results[0];
         if (mode === "video") {
-          elVideoLocal.srcObject = stream;
+          elVideoLocal.srcObject = localStream;
           elVideoLocal.play().catch(function () {});
         }
         pc = createPC();
-        stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+        localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
         try { setupDC(pc.createDataChannel("wb")); } catch (e) {}
         return pc.createOffer();
       })
@@ -674,7 +768,7 @@
     ".mini{font-size:12px;color:#9ca3af;text-align:center;}",
 
     /* call view */
-    ".callview{flex:1;display:none;flex-direction:column;background:#0f172a;min-height:300px;}",
+    ".callview{flex:1;display:none;position:relative;flex-direction:column;background:#0f172a;min-height:300px;}",
     ".callview.full{position:fixed;inset:0;z-index:2147483100;border-radius:0;min-height:100vh;animation:none;}",
     ".callmeta{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;color:#fff;gap:10px;}",
     ".callmeta .meta-center{display:flex;align-items:center;gap:10px;justify-content:center;flex:1;}",
@@ -683,6 +777,9 @@
     ".callmeta .txt{font-weight:700;font-size:15px;}",
     ".callmeta .tm{font-size:13px;color:#94a3b8;font-variant-numeric:tabular-nums;}",
     ".callmeta .meta-btn{width:34px;height:34px;border-radius:50%;border:none;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;}",
+    ".icestatus{position:absolute;left:14px;top:56px;z-index:3;background:rgba(15,23,42,.75);color:#a5f3fc;font-size:11px;padding:3px 8px;border-radius:999px;font-weight:600;letter-spacing:.02em;pointer-events:none;}",
+    ".soundbtn{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);z-index:5;background:#16a34a;color:#fff;border:none;padding:10px 18px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.35);}",
+    ".soundbtn:hover{background:#15803d;}",
     ".callmeta .meta-btn svg{width:16px;height:16px;}",
     ".vwrap{position:relative;flex:1;background:#000;display:flex;min-height:0;}",
     ".vwrap video{width:100%;height:100%;object-fit:cover;}",
@@ -825,6 +922,11 @@
   meta.appendChild(elExpandBtn);
   elCallView.appendChild(meta);
 
+  elIceStatus = document.createElement("div");
+  elIceStatus.className = "icestatus";
+  elIceStatus.style.display = "none";
+  elCallView.appendChild(elIceStatus);
+
   var vwrap = document.createElement("div");
   vwrap.className = "vwrap";
   elVideoRemote = document.createElement("video");
@@ -838,6 +940,18 @@
   vwrap.appendChild(elVideoRemote);
   vwrap.appendChild(elVideoLocal);
   elCallView.appendChild(vwrap);
+
+  elSoundBtn = document.createElement("button");
+  elSoundBtn.className = "soundbtn";
+  elSoundBtn.textContent = "Tap for sound";
+  elSoundBtn.style.display = "none";
+  elSoundBtn.addEventListener("click", function () {
+    playRemoteAudio().then(function (ok) {
+      soundBlocked = !ok;
+      if (state === "inCall") render();
+    });
+  });
+  elCallView.appendChild(elSoundBtn);
 
   elCtrls = document.createElement("div");
   elCtrls.className = "ctrls";
@@ -928,6 +1042,19 @@
   document.body.appendChild(host);
 
   /* ---------------- init ---------------- */
+  if (!window.isSecureContext) {
+    console.warn("Telephonic: getUserMedia (mic/camera) requires HTTPS. Serving this page over HTTPS is required for calls to carry audio/video.");
+  }
+
+  fetch(SERVER_URL + "/api/rtc")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && Array.isArray(d.iceServers) && d.iceServers.length) {
+        iceServers = d.iceServers;
+      }
+    })
+    .catch(function () {});
+
   fetch(SERVER_URL + "/api/widgets/public/" + WIDGET_ID)
     .then(function (r) { return r.json(); })
     .then(function (d) {
