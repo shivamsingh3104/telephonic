@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telephonic — Widget demo (visitor view)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f6f7f9;
+        color: #111827;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 32px;
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid #e5e7eb;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 18px;
+        letter-spacing: -0.02em;
+      }
+
+      .brand .logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #16a34a, #22c55e);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
+      }
+
+      .pill {
+        background: #111827;
+        color: #a5f3fc;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 999px;
+      }
+
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 48px 24px 64px;
+      }
+
+      .hero {
+        text-align: center;
+        margin-bottom: 36px;
+      }
+
+      .hero h1 {
+        font-size: clamp(28px, 4vw, 42px);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        background: linear-gradient(120deg, #0f172a, #15803d);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .hero p {
+        color: #6b7280;
+        margin-top: 14px;
+        font-size: 16px;
+        line-height: 1.65;
+        max-width: 560px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+
+      .status-box {
+        border-radius: 16px;
+        padding: 16px 20px;
+        font-size: 14px;
+        line-height: 1.6;
+        margin-bottom: 14px;
+        border: 1px solid;
+      }
+
+      .status-box.warn {
+        background: #fffbeb;
+        border-color: #fde68a;
+        color: #92400e;
+      }
+
+      .status-box.ok {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #166534;
+      }
+
+      .status-box code {
+        background: rgba(0, 0, 0, 0.07);
+        padding: 2px 7px;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+
+      .badge {
+        background: #111827;
+        color: #a5f3fc;
+        padding: 3px 10px;
+        border-radius: 8px;
+        font-family: monospace;
+        font-size: 13px;
+      }
+
+      .widget-id {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin-bottom: 28px;
+        font-size: 14px;
+        color: #6b7280;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      }
+
+      .widget-id b {
+        color: #111827;
+        font-family: monospace;
+        overflow-wrap: anywhere;
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin: 28px 0;
+      }
+
+      .step {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      }
+
+      .step .num {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: #f0fdf4;
+        color: #15803d;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+      }
+
+      .step b {
+        font-size: 15px;
+      }
+
+      .step p {
+        color: #6b7280;
+        font-size: 13px;
+        line-height: 1.6;
+        margin-top: 6px;
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+      }
+
+      .feature {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px 18px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .feature .ic {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: #f0fdf4;
+        color: #15803d;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex: none;
+      }
+
+      footer {
+        text-align: center;
+        color: #9ca3af;
+        font-size: 13px;
+        padding: 28px 24px 40px;
+        border-top: 1px solid #e5e7eb;
+        margin-top: 40px;
+      }
+
+      @media (max-width: 640px) {
+        .steps, .features { grid-template-columns: 1fr; }
+        .topbar { padding: 14px 18px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">&#128222;</div>
+        Telephonic
+      </div>
+      <span class="pill">Visitor view demo</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>See what your visitors see</h1>
+        <p>
+          This page simulates a real website with the Telephonic call widget embedded.
+          Open your dashboard, then press the call button in the bottom-right corner to start a live call.
+        </p>
+      </section>
+
+      <section class="widget-id">
+        Widget id: <b id="wid">(none)</b>
+      </section>
+      <div id="status"></div>
+
+      <section class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <b>Log in to your dashboard</b>
+          <p>Open <code>http://localhost:5173</code> and keep the tab open so you stay online.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <b>Copy your widget id</b>
+          <p>Grab the short id shown on your widget card in the dashboard.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <b>Open this demo with it</b>
+          <p>Load <code>/demo.html?widget=YOUR_WIDGET_ID</code> and click the call button.</p>
+        </div>
+      </section>
+
+      <section class="features">
+        <div class="feature"><div class="ic">&#128222;</div> Voice calls over WebRTC</div>
+        <div class="feature"><div class="ic">&#127909;</div> Video calls with both cameras</div>
+        <div class="feature"><div class="ic">&#128424;</div> Screen sharing built in</div>
+        <div class="feature"><div class="ic">&#128221;</div> Live whiteboard in the call</div>
+      </section>
+    </main>
+
+    <footer>
+      Telephonic — real-time voice, video, screen share &amp; whiteboard for your website.
+    </footer>
+
+    <script>
+      var params = new URLSearchParams(location.search);
+      var widget = (params.get("widget") || "").replace(/[<>]/g, "").trim();
+      var statusBox = document.getElementById("status");
+      document.getElementById("wid").textContent = widget || "(none)";
+
+      function showWarn(msg) {
+        var d = document.createElement("div");
+        d.className = "status-box warn";
+        d.innerHTML = msg;
+        statusBox.appendChild(d);
+      }
+      function showOk(msg) {
+        var d = document.createElement("div");
+        d.className = "status-box ok";
+        d.innerHTML = msg;
+        statusBox.appendChild(d);
+      }
+
+      if (!widget) {
+        showWarn(
+          '<b>Widget id missing.</b><br/>Copy the <code>id</code> from your widget card in the dashboard and add it here: ' +
+          '<code>/demo.html?widget=REAL_WIDGET_ID</code>'
+        );
+      } else if (widget === "YOUR_WIDGET_ID") {
+        showWarn(
+          '<b>"YOUR_WIDGET_ID" is just a placeholder.</b><br/>' +
+          'Open your dashboard, copy the short id shown on your widget card, ' +
+          'and replace <code>YOUR_WIDGET_ID</code> in the URL with it.'
+        );
+      } else {
+        var s = document.createElement("script");
+        s.src = "/widget.js";
+        s.setAttribute("data-widget-id", widget);
+        document.body.appendChild(s);
+        showOk('Widget is loading: <span class="badge">' + widget + '</span>');
+      }
+    </script>
+  </body>
+</html>

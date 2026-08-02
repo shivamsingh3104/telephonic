@@ -1,0 +1,71 @@
+{
+  "users": [
+    {
+      "id": "f1c27b4d-722e-494e-afea-4576ae9cc683",
+      "name": "Harsh",
+      "email": "test11@gmail.com",
+      "password": "$2a$10$fnwEf6EQ.tSdY9PYZSdWC.A88kPt16PUneYaRevaN4SnIPa.RkJ36",
+      "createdAt": "2026-08-02T15:10:34.008Z",
+      "lastLoginAt": "2026-08-02T16:47:07.975Z",
+      "loginCount": 1
+    },
+    {
+      "id": "7b6c5e05-0d74-4db9-b6e7-77f97a26e7a6",
+      "name": "Admin",
+      "email": "admin11@gmail.com",
+      "password": "$2a$10$uVJPrghWyZQY95.plyoQ.O2GcEQL5H6OG3kVxEB3jnd2nzasz3zxq",
+      "createdAt": "2026-08-02T16:36:06.856Z",
+      "lastLoginAt": "2026-08-02T16:46:28.307Z",
+      "loginCount": 3
+    },
+    {
+      "id": "2e26eb49-74b3-494c-9ab1-51702e092604",
+      "name": "Riya",
+      "email": "riya@example.com",
+      "password": "$2a$10$ir3ENwQPfuhEmL8f22mrpuNHTWUNhinYYhcByk.aGH0vv/fROeoqu",
+      "createdAt": "2026-08-02T16:44:03.700Z",
+      "lastLoginAt": "2026-08-02T16:44:04.220Z",
+      "loginCount": 2
+    }
+  ],
+  "widgets": [
+    {
+      "id": "d2699640d6c54daeb07a",
+      "ownerId": "f1c27b4d-722e-494e-afea-4576ae9cc683",
+      "name": "test",
+      "createdAt": "2026-08-02T15:10:50.580Z",
+      "callTypes": [
+        "audio",
+        "video"
+      ]
+    },
+    {
+      "id": "cc4970cf50154b1a9f4f",
+      "ownerId": "f1c27b4d-722e-494e-afea-4576ae9cc683",
+      "name": "Demo",
+      "callTypes": [
+        "audio",
+        "video"
+      ],
+      "createdAt": "2026-08-02T16:00:49.014Z"
+    },
+    {
+      "id": "e82be1b9c3244c3a8aa2",
+      "ownerId": "2e26eb49-74b3-494c-9ab1-51702e092604",
+      "name": "Sales",
+      "callTypes": [
+        "audio"
+      ],
+      "createdAt": "2026-08-02T16:44:04.500Z"
+    },
+    {
+      "id": "db486de087d54d5e8af5",
+      "ownerId": "2e26eb49-74b3-494c-9ab1-51702e092604",
+      "name": "Support",
+      "callTypes": [
+        "video"
+      ],
+      "createdAt": "2026-08-02T16:44:04.638Z"
+    }
+  ]
+}
