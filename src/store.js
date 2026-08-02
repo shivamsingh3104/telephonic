@@ -17,19 +17,9 @@ import {
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import * as jsonDb from "./db.js";
-import { ADMIN_EMAIL } from "./admin.js";
+import { FIREBASE, ADMIN_EMAIL, ADMIN_PASSWORD } from "./config.js";
 
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDpdbR-v7lM-Eiwii6hBzmRXYRb8TNZFw4",
-  authDomain: "telephonic-d9981.firebaseapp.com",
-  projectId: "telephonic-d9981",
-  storageBucket: "telephonic-d9981.firebasestorage.app",
-  messagingSenderId: "618754491793",
-  appId: "1:618754491793:web:35f6617e197dff21f44630",
-  measurementId: "G-DMJW04KHEX",
-};
-
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin@123";
+const FIREBASE_CONFIG = FIREBASE;
 
 let db = null;
 let usingFirestore = false;

@@ -4,9 +4,9 @@ import jwt from "jsonwebtoken";
 import { createUser, findUserByEmail, findUserById, updateLastLogin, logEvent } from "../store.js";
 import { auth } from "../middleware/auth.js";
 import { isAdmin } from "../admin.js";
+import { JWT_SECRET } from "../config.js";
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || "telephonic-dev-secret";
 
 function publicUser(user) {
   return {

@@ -1,4 +1,4 @@
-export const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "admin11@gmail.com").toLowerCase();
+import { ADMIN_EMAIL } from "./config.js";
 
 export function isAdmin(email) {
   return (email || "").toLowerCase() === ADMIN_EMAIL;

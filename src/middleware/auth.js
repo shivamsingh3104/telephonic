@@ -1,6 +1,5 @@
 import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET || "telephonic-dev-secret";
+import { JWT_SECRET } from "../config.js";
 
 export function auth(req, res, next) {
   const header = req.headers.authorization;
