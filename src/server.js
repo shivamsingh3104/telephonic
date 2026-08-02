@@ -31,7 +31,7 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 
 // Serve the built React app from the same origin so the widget embed code
 // automatically uses the server's real domain (works on Render too).
-const frontendDist = path.join(__dirname, "..", "..", "frontend", "dist");
+const frontendDist = path.join(__dirname, "..", "frontend", "dist");
 if (fs.existsSync(path.join(frontendDist, "index.html"))) {
   app.use(express.static(frontendDist));
   app.use((req, res, next) => {

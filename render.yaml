@@ -4,14 +4,14 @@
 # and use the render.yaml at the repo root instead of this file. The backend
 # builds the frontend and serves it, so the widget embed uses the real domain.
 #
-# OPTION B: if only the backend folder is its own repo, use THIS file. It
-# expects frontend/ to exist next to the repo root (../frontend).
+# OPTION B (USED): frontend/ lives inside this repo. Builds frontend, backend
+# serves it. Build command: cd frontend && npm ci && npm run build && cd .. && npm ci
 services:
   - type: web
     name: telephonic-backend
     runtime: node
     plan: free
-    buildCommand: cd ../frontend && npm ci && npm run build && cd ../backend && npm ci
+    buildCommand: cd frontend && npm ci && npm run build && cd .. && npm ci
     startCommand: npm start
     healthCheckPath: /health
     envVars:
